@@ -1,0 +1,12 @@
+node_modules
+dist
+.env*
+!.env.example
+*service-account*.json
+playwright-report
+test-results
+.firebase
+*.log
+.superpowers
+coverage
+lighthouse*.html
