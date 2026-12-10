@@ -1,5 +1,6 @@
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { getCharacter, type CharacterId } from '../../data/characters';
+import { useReducedMotionPref } from '../../hooks/useReducedMotionPref';
 import { toyDataUrl } from '.';
 
 interface ToyProps {
@@ -13,7 +14,7 @@ interface ToyProps {
 }
 
 export function Toy({ id, size, className = '', float = false, delay = 0 }: ToyProps) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionPref();
   const img = (
     <img
       src={toyDataUrl(id)}
