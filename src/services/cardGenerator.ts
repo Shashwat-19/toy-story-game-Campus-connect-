@@ -14,6 +14,7 @@ export const CARD_H = 1350;
 export const SAFE_AREA: Box = { x: 60, y: 60, w: 960, h: 1230 };
 export const TAGLINE_SHORT = 'Every toy has a story.';
 
+// Only the 600 face of Fredoka ships (Lighthouse: fewer render-path fonts).
 const DISPLAY = '"Fredoka", "Noto Sans", system-ui, sans-serif';
 const BODY = '"Nunito", "Noto Sans", system-ui, sans-serif';
 const INK = '#5b3a29';
@@ -134,12 +135,12 @@ export function computeLayout(data: CardData, theme: Theme, measure: Measure): L
   text('event', eventLine, { x: 100, y: 96, w: 640, h: 56 }, { max: 36, min: 24, weight: 600, family: DISPLAY, align: 'left', colour: theme.onBackground });
 
   const badge = { x: 760, y: 88, w: 220, h: 72 };
-  const badgeFit = fitText(RARITY_LABEL[data.rarity], badge.w - 48, 30, 16, 700, DISPLAY, measure);
+  const badgeFit = fitText(RARITY_LABEL[data.rarity], badge.w - 48, 30, 16, 600, DISPLAY, measure);
   boxes.push({ id: 'rarity', kind: 'badge', ...badge, ...badgeFit, rarity: data.rarity });
 
   boxes.push({ id: 'art', kind: 'art', x: 290, y: 176, w: 500, h: 625 });
 
-  text('displayName', data.displayName, { x: 100, y: 816, w: 880, h: 104 }, { max: 92, min: 46, weight: 700, family: DISPLAY, align: 'center', colour: INK });
+  text('displayName', data.displayName, { x: 100, y: 816, w: 880, h: 104 }, { max: 92, min: 46, weight: 600, family: DISPLAY, align: 'center', colour: INK });
   text('characterName', character.name, { x: 100, y: 926, w: 880, h: 64 }, { max: 56, min: 34, weight: 600, family: DISPLAY, align: 'center', colour: INK });
   text('title', character.title, { x: 100, y: 994, w: 880, h: 52 }, { max: 40, min: 28, weight: 700, family: BODY, align: 'center', colour: INK });
 
@@ -336,7 +337,7 @@ export function drawCard(ctx: CanvasRenderingContext2D, layout: Layout, assets: 
 
 /* ------------------------------------------------------------ browser glue */
 
-const FONT_FACES = [`700 92px "Fredoka"`, `600 56px "Fredoka"`, `700 40px "Nunito"`];
+const FONT_FACES = [`600 92px "Fredoka"`, `700 40px "Nunito"`];
 const imageCache = new Map<CharacterId, Promise<HTMLImageElement>>();
 
 function loadToy(id: CharacterId): Promise<HTMLImageElement> {

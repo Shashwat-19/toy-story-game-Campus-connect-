@@ -38,10 +38,15 @@ export function EventConfigProvider({ children }: { children: ReactNode }) {
           );
         })
         .catch(() => !cancelled && setState((s) => (s.status === 'ready' ? s : { status: 'error' })));
+    // Wait for the page's own load, then idle: the Firebase chunk (~190 KB) must not
+    // compete with the entry bundle for bandwidth on slow phones (Lighthouse LCP).
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 200));
-    idle(() => void start());
+    const onLoad = () => idle(() => void start());
+    if (document.readyState === 'complete') onLoad();
+    else window.addEventListener('load', onLoad, { once: true });
     return () => {
       cancelled = true;
+      window.removeEventListener('load', onLoad);
       unsub();
     };
   }, []);
