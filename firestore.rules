@@ -1,0 +1,151 @@
+rules_version = '2';
+
+// Which Toy Are You? — Firestore security rules.
+// The client is untrusted: every card field is validated here, cards are
+// create-only, writes are rate-limited per user, and admin rights come from a
+// custom claim set by scripts/set-admin.ts.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    // Keep in step with src/data/characters.ts (tests/unit/rulesMap.test.ts checks this).
+    function characters() {
+      return {
+        'tin-soldier': {'name': 'Tin Soldier', 'title': 'The Natural Leader', 'traits': ['Leadership', 'Loyalty', 'Responsibility']},
+        'paper-rocket': {'name': 'Paper Rocket', 'title': 'The Fearless Explorer', 'traits': ['Courage', 'Ambition', 'Innovation']},
+        'kite': {'name': 'Kite', 'title': 'The Bold Adventurer', 'traits': ['Confidence', 'Energy', 'Independence']},
+        'teddy': {'name': 'Teddy Bear', 'title': 'The Gentle Overthinker', 'traits': ['Empathy', 'Thoughtfulness', 'Curiosity']},
+        'chess-knight': {'name': 'Chess Knight', 'title': 'The Strategic Thinker', 'traits': ['Logic', 'Wit', 'Strategy']},
+        'rubber-duck': {'name': 'Rubber Duck', 'title': 'The Loyal Companion', 'traits': ['Trust', 'Friendship', 'Reliability']},
+        'kaleidoscope': {'name': 'Kaleidoscope', 'title': 'The Curious Dreamer', 'traits': ['Wonder', 'Imagination', 'Optimism']},
+        'spinning-top': {'name': 'Spinning Top', 'title': 'The Independent Spirit', 'traits': ['Resilience', 'Confidence', 'Adaptability']}
+      };
+    }
+
+    function cardFields() {
+      return ['cardId', 'displayName', 'characterId', 'characterName', 'personalityTitle', 'traits',
+              'cardTheme', 'rarity', 'eventName', 'eventYear', 'createdAt', 'galleryOptIn',
+              'galleryStatus', 'featured'];
+    }
+
+    // Letters in any script (with combining marks), digits, space, dot, underscore, hyphen; 1–20 characters;
+    // no outer spaces and no double spaces. Mirrors src/utils/validation.ts.
+    function validName(n) {
+      return n is string
+        && n.size() >= 1 && n.size() <= 20
+        && n.matches('^[\\p{L}\\p{M}\\p{N} ._-]+$')
+        && n.trim() == n
+        && !n.matches('.*  .*');
+    }
+
+    function hexVal(c) {
+      return {'0': 0, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9,
+              'a': 10, 'b': 11, 'c': 12, 'd': 13, 'e': 14, 'f': 15}[c];
+    }
+
+    // hashing.crc32 returns the checksum as 4 bytes, least significant byte first
+    // (verified against the emulator). Rebuild the unsigned integer from its hex.
+    function crc32Int(s) {
+      let h = hashing.crc32(s).toHexString().lower();
+      return hexVal(h[6]) * 268435456 + hexVal(h[7]) * 16777216
+        + hexVal(h[4]) * 1048576 + hexVal(h[5]) * 65536
+        + hexVal(h[2]) * 4096 + hexVal(h[3]) * 256
+        + hexVal(h[0]) * 16 + hexVal(h[1]);
+    }
+
+    // 70% common, 25% rare, 5% legendary — same CRC-32 % 100 as src/utils/hash.ts.
+    function rarityFor(id) {
+      let n = crc32Int(id) % 100;
+      return n < 70 ? 'common' : (n < 95 ? 'rare' : 'legendary');
+    }
+
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    // The same batch must bump users/{uid}: lastCardAt = now, cardCount + 1 (max 5),
+    // and the previous card must be at least 10 s old.
+    function rateLimitOk() {
+      let existed = exists(userPath());
+      let before = existed ? get(userPath()).data : {'cardCount': 0};
+      let after = getAfter(userPath()).data;
+      return after.lastCardAt == request.time
+        && after.cardCount == before.cardCount + 1
+        && after.cardCount <= 5
+        && (!existed || request.time >= before.lastCardAt + duration.value(10, 's'));
+    }
+
+    function validNewCard(cardId) {
+      let d = request.resource.data;
+      let cfg = get(/databases/$(database)/documents/config/event).data;
+      return signedIn()
+        && d.keys().hasOnly(cardFields()) && d.keys().hasAll(cardFields())
+        && d.cardId == cardId && cardId.matches('^[A-Za-z0-9_-]{10}$')
+        && validName(d.displayName)
+        && d.characterId is string && d.characterId in characters()
+        && d.characterName == characters()[d.characterId].name
+        && d.personalityTitle == characters()[d.characterId].title
+        && d.traits == characters()[d.characterId].traits
+        && d.cardTheme in ['classic', 'galactic', 'golden']
+        && d.rarity == rarityFor(cardId)
+        && d.eventName == cfg.eventName && d.eventYear == cfg.eventYear
+        && d.createdAt == request.time
+        && d.galleryOptIn is bool
+        && d.galleryStatus == (d.galleryOptIn ? 'approved' : 'private')
+        && d.featured == false
+        && rateLimitOk();
+    }
+
+    match /cards/{cardId} {
+      allow get: if true;
+      // Public lists must carry where('galleryStatus', '==', 'approved') and the gallery must be on.
+      allow list: if isAdmin()
+        || (resource.data.galleryStatus == 'approved'
+            && get(/databases/$(database)/documents/config/event).data.galleryEnabled == true);
+      allow create: if validNewCard(cardId);
+      // Admins may only moderate opted-in cards: approved <-> hidden, and featured.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['galleryStatus', 'featured'])
+        && resource.data.galleryOptIn == true
+        && request.resource.data.galleryStatus in ['approved', 'hidden']
+        && request.resource.data.featured is bool;
+      allow delete: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lastCardAt', 'cardCount'])
+        && request.resource.data.keys().hasAll(['lastCardAt', 'cardCount'])
+        && request.resource.data.lastCardAt == request.time
+        && request.resource.data.cardCount == 1;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lastCardAt', 'cardCount'])
+        && request.resource.data.lastCardAt == request.time
+        && request.resource.data.cardCount == resource.data.cardCount + 1
+        && request.resource.data.cardCount <= 5;
+      allow delete: if false;
+    }
+
+    match /config/event {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['eventName', 'eventYear', 'galleryEnabled'])
+        && request.resource.data.keys().hasAll(['eventName', 'eventYear', 'galleryEnabled'])
+        && request.resource.data.eventName is string
+        && request.resource.data.eventName.size() >= 1 && request.resource.data.eventName.size() <= 60
+        && request.resource.data.eventYear is int
+        && request.resource.data.eventYear >= 2020 && request.resource.data.eventYear <= 2100
+        && request.resource.data.galleryEnabled is bool;
+      allow delete: if false;
+    }
+  }
+}

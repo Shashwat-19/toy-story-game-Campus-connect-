@@ -16,6 +16,11 @@ export function Quiz() {
   useEffect(() => {
     // Warm every toy and the card fonts so the reveal and card render instantly.
     void preloadCardAssets([...CHARACTER_IDS]);
+    // Sign in while the player answers, so saving works even if the Wi-Fi drops later.
+    void import('../services/firebase').then((m) => m.ensureAnonUser()).catch(() => undefined);
+    // Load the save and QR code now: if the Wi-Fi drops later, lazy chunks can't be fetched.
+    void import('../services/cardRepository').catch(() => undefined);
+    void import('qrcode').catch(() => undefined);
     return () => {
       if (timer.current !== null) window.clearTimeout(timer.current);
     };
