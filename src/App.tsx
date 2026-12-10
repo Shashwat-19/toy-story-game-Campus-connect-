@@ -7,6 +7,7 @@ import { SessionProvider } from './hooks/useSession';
 import { Flow } from './pages/Flow';
 
 const CardPage = lazy(() => import('./pages/CardPage'));
+const Gallery = lazy(() => import('./pages/Gallery'));
 
 /** Remount per card id so each card starts from a fresh loading state. */
 function CardPageKeyed() {
@@ -31,6 +32,7 @@ export default function App() {
           <Suspense fallback={<Loading />}>
             <Routes>
               <Route path="/card/:cardId" element={<CardPageKeyed />} />
+              <Route path="/gallery" element={<Gallery />} />
               <Route
                 path="*"
                 element={
