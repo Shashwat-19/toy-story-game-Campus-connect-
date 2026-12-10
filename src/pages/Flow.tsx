@@ -3,6 +3,8 @@ import { SCREEN_TRANSITION_MS } from '../config/timing';
 import { useIdleReset } from '../hooks/useIdleReset';
 import { useSession, type Step } from '../hooks/useSession';
 import { Home } from './Home';
+import { CardScreen } from './CardScreen';
+import { Customise } from './Customise';
 import { Quiz } from './Quiz';
 import { Result } from './Result';
 
@@ -15,9 +17,10 @@ function Screen({ step }: { step: Step }) {
       return <Quiz />;
     case 'reveal':
       return <Result />;
-    default:
-      // Customise and card screens arrive in phases 4 and 5.
-      return <Home onStart={s.start} />;
+    case 'customise':
+      return <Customise />;
+    case 'card':
+      return <CardScreen />;
   }
 }
 

@@ -3,7 +3,9 @@ import { useEffect, useRef } from 'react';
 import { ProgressIndicator } from '../components/ProgressIndicator';
 import { QuizQuestion } from '../components/QuizQuestion';
 import { ANSWER_ADVANCE_MS, SCREEN_TRANSITION_MS } from '../config/timing';
+import { CHARACTER_IDS } from '../data/characters';
 import { QUESTIONS, type AnswerKey } from '../data/questions';
+import { preloadCardAssets } from '../services/cardGenerator';
 import { useSession } from '../hooks/useSession';
 
 export function Quiz() {
@@ -11,8 +13,12 @@ export function Quiz() {
   const timer = useRef<number | null>(null);
   const question = QUESTIONS[s.qIndex]!;
 
-  useEffect(() => () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
+  useEffect(() => {
+    // Warm every toy and the card fonts so the reveal and card render instantly.
+    void preloadCardAssets([...CHARACTER_IDS]);
+    return () => {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+    };
   }, []);
 
   const select = (key: AnswerKey) => {
