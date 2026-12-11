@@ -10,3 +10,6 @@ test-results
 .superpowers
 coverage
 lighthouse*.html
+
+# Google App Engine generated folder
+appengine-generated/
