@@ -1,4 +1,4 @@
-// Fails the build if admin, gallery, Recharts or firebase-admin code ends up in
+// Fails the build if admin, gallery, Recharts, MediaPipe or firebase-admin code ends up in
 // the participant bundle (the entry chunk and everything it imports statically).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ const MARKERS = [
   ['admin dashboard', /Organiser dashboard|Not authorised/],
   ['gallery page', /THE TOY UNIVERSE/],
   ['firebase-admin', /firebase-admin|setCustomUserClaims/],
+  ['MediaPipe vision', /ImageSegmenter|FaceLandmarker|HandLandmarker/],
 ];
 
 const entry = Object.keys(manifest).find((k) => manifest[k].isEntry);
