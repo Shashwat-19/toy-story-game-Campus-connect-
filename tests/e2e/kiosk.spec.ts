@@ -7,6 +7,7 @@ test('kiosk: big QR, no download, next player within seconds, and the QR still o
   const firstUrl = await qrUrl(page);
   await expect(page.getByText('Scan to take your card home')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download PNG' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /toy selfie/i })).toHaveCount(0); // photos happen on the player's own phone
   await expect(page.getByAltText(/QR code/)).toHaveAttribute('width', '300');
 
   await page.getByRole('button', { name: 'Next player' }).click();

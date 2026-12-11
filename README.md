@@ -4,7 +4,9 @@
 
 A one-day college event app. Players answer three questions, meet one of eight original toy characters, personalise a collectible card and take it home with a QR code. Opted-in cards appear in a live gallery for the big screen. Organisers get a small dashboard.
 
-Built with React 18, Vite, TypeScript (strict), Tailwind, Framer Motion and Firebase (Anonymous Auth + Firestore, Spark plan, no Cloud Functions). Hosted on Vercel.
+**3D and camera play.** Cards tilt with your finger or your phone, with a holographic shine, and flip over when they arrive. Players can answer the quiz by holding up 1–4 fingers (✋ button, optional), and finish with a **toy selfie**: their toy's accessory (teddy ears, the soldier's hat, kaleido-glasses…) tracks their head, a smile takes the photo, and it becomes a photo version of their card. Hand and face tracking run on the device with Google's MediaPipe; **photos and camera frames never leave the phone and are never stored**: the database still holds only the display name.
+
+Built with React 18, Vite, TypeScript (strict), Tailwind, Framer Motion, MediaPipe Tasks Vision (on-device, loaded only when a camera feature opens) and Firebase (Anonymous Auth + Firestore, Spark plan, no Cloud Functions). Hosted on Vercel.
 
 | Route | Who | What |
 | --- | --- | --- |
@@ -152,6 +154,8 @@ If you change the domain later, update `VITE_PUBLIC_BASE_URL` and redeploy. QR c
 - [ ] **Pre-warm the gallery screen**: open `/gallery?display=1` on the projector laptop 10 minutes before doors open and leave it running. It updates live; don't refresh it during the event.
 - [ ] Keep `/admin` open on an organiser's phone for **fast card hiding**: paste the link of any card that shouldn't be on screen and press **Hide**. It leaves the gallery within seconds.
 - [ ] Remove test cards from the gallery with **Hide** (cards can't be deleted from the app).
+- [ ] **Camera check on a real phone** (Android Chrome and iPhone Safari): make a toy selfie. The accessory should sit on your head and follow it, and a smile should take the photo. Then try ✋ on the quiz with 2 fingers. Do it once under the venue lighting; dim light makes tracking slower.
+- [ ] Make a card with a Devanagari or Tamil name on the kiosk device and check it draws correctly.
 
 **Limits to know**
 
@@ -170,6 +174,9 @@ If you change the domain later, update `VITE_PUBLIC_BASE_URL` and redeploy. QR c
 
   For 500 players, half of whom look at the gallery for a couple of minutes, plus a projector and one dashboard open for 10 hours, that comes to roughly 25–30k reads. A busier event can run out. When reads run out, card saves and card links stop working until the daily reset (midnight Pacific time), so if Usage climbs fast, switch the gallery off early (this stops the projector too).
 - **Spark writes, 20,000 a day**: each card is 2 writes.
+- **Camera features download extra files the first time** a player opens them: about 15 MB for the vision engine plus 3.7 MB (selfie) or 7.8 MB (hand answers) for the model, served from this site and cached for a week. Nothing loads until someone taps the button, so players who skip the camera features download nothing extra. On slow venue Wi-Fi the first open can take a while; the screen says so ("Loading the toy mirror…") and the Snap button and tap answers work meanwhile.
+- **Where the camera can't help**: no camera, a blocked permission or an older phone without the needed graphics support each show a friendly message. The selfie still works with a fixed accessory and the Snap button, and the quiz still works by tapping.
+- **The kiosk shows no selfie button** (a photo there would be lost at "Next player"). The kiosk QR invites players to make their selfie on their own phone from the card page.
 
 ## 8. Optional add-ons
 
@@ -179,3 +186,5 @@ If you change the domain later, update `VITE_PUBLIC_BASE_URL` and redeploy. QR c
 ## Credits
 
 All characters, artwork and copy are original to this project.
+
+The face and hand models in `public/mediapipe/` (`face_landmarker.task`, `hand_landmarker.task`) and the vision engine served from `@mediapipe/tasks-vision` are Google's MediaPipe, Apache License 2.0.

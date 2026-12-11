@@ -12,7 +12,13 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [['list']],
   globalSetup: './tests/e2e/global-setup.ts',
-  use: { baseURL: 'http://localhost:4173', trace: 'retain-on-failure' },
+  use: {
+    baseURL: 'http://localhost:4173',
+    trace: 'retain-on-failure',
+    // Chromium's built-in fake camera (a moving test pattern), allowed without a prompt.
+    launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+    permissions: ['camera'],
+  },
   webServer: {
     command: 'npx vite build && npx vite preview --port 4173 --strictPort',
     env: { VITE_USE_EMULATORS: 'true', VITE_PUBLIC_BASE_URL: '' },
