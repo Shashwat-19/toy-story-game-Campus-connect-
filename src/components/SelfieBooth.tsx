@@ -63,6 +63,7 @@ export default function SelfieBooth({ data, onClose, shareUrl }: Props) {
   const begin = useCallback(() => {
     const attach = async (s: MediaStream) => {
       if (!mounted.current) return stopStream(s);
+      if (stream.current) stopStream(stream.current); // a second start (React dev double-mount, quick retries) must not leak the first camera
       stream.current = s;
       const v = video.current;
       if (v) {
@@ -80,6 +81,9 @@ export default function SelfieBooth({ data, onClose, shareUrl }: Props) {
   const restart = () => {
     setPhase({ kind: 'starting' });
     setNote(null);
+    setSmile(0);
+    anchor.current = null;
+    lost.current = 0;
     trigger.current.reset();
     void begin();
   };
@@ -137,7 +141,18 @@ export default function SelfieBooth({ data, onClose, shareUrl }: Props) {
       if (v && v.videoWidth > 0 && v.readyState >= 2) {
         if (lm) {
           const now = performance.now();
-          const result = lm.detectForVideo(v, now);
+          let result;
+          try {
+            result = lm.detectForVideo(v, now);
+          } catch {
+            // tracking died (e.g. GPU context lost): keep the camera, fall back to the fixed accessory + Snap
+            landmarker.current = null;
+            anchor.current = null;
+            setFace(false);
+            setTracker('off');
+            raf = raf$(tick);
+            return;
+          }
           const points = result.faceLandmarks[0];
           const next = points ? faceAnchor(points, v.videoWidth, v.videoHeight, true) : null;
           if (next) {
@@ -204,8 +219,8 @@ export default function SelfieBooth({ data, onClose, shareUrl }: Props) {
           </button>
         </div>
 
-        {/* kept mounted so the stream can attach before the first frame */}
-        <video ref={video} playsInline muted autoPlay className="hidden" />
+        {/* kept mounted (and on the page, not display:none: iOS won't decode hidden videos) */}
+        <video ref={video} playsInline muted autoPlay aria-hidden className="pointer-events-none absolute h-px w-px opacity-0" />
 
         {phase.kind === 'error' && (
           <div className="mt-10 flex flex-col items-center gap-4 text-center">
@@ -226,7 +241,7 @@ export default function SelfieBooth({ data, onClose, shareUrl }: Props) {
               )}
               {tracker === 'ready' && face && (
                 <div className="absolute inset-x-6 bottom-4 h-3 overflow-hidden rounded-full border-2 border-ink bg-white/80" aria-hidden>
-                  <div className="h-full bg-sun transition-[width] duration-100" style={{ width: `${Math.round(smile * 100)}%` }} />
+                  <div data-testid="smile-meter" className="h-full bg-sun transition-[width] duration-100" style={{ width: `${Math.round(smile * 100)}%` }} />
                 </div>
               )}
               <AnimatePresence>

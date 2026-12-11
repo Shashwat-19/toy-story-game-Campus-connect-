@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KIOSK_IDLE_MS } from '../../src/config/timing';
-import { useIdleReset } from '../../src/hooks/useIdleReset';
+import { PLAYER_ACTIVITY, useIdleReset } from '../../src/hooks/useIdleReset';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -28,6 +28,17 @@ describe('useIdleReset', () => {
     expect(onReset).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
     expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts hand-gesture play as activity (no taps on the kiosk)', () => {
+    const onReset = vi.fn();
+    renderHook(() => useIdleReset(true, false, onReset));
+    act(() => vi.advanceTimersByTime(KIOSK_IDLE_MS - 1000));
+    act(() => {
+      window.dispatchEvent(new Event(PLAYER_ACTIVITY));
+    });
+    act(() => vi.advanceTimersByTime(KIOSK_IDLE_MS - 1));
+    expect(onReset).not.toHaveBeenCalled();
   });
 
   it('never fires when disabled (phone mode)', () => {

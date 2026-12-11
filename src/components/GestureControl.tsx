@@ -1,6 +1,7 @@
 import type { HandLandmarker } from '@mediapipe/tasks-vision';
 import { useEffect, useRef, useState } from 'react';
 import type { AnswerKey } from '../data/questions';
+import { PLAYER_ACTIVITY } from '../hooks/useIdleReset';
 import { CameraError, openCamera, stopStream } from '../vision/camera';
 import { countFingers } from '../vision/fingers';
 import { createHoldSelect } from '../vision/holdSelect';
@@ -36,19 +37,45 @@ export default function GestureControl({ onPick, onPending, onClose }: Props) {
     let raf = 0;
     let lastFingers = -1;
     let lastPending = '';
+    let lastActivity = -Infinity;
     const hold = createHoldSelect();
     const raf$ = window.requestAnimationFrame ?? ((f: FrameRequestCallback) => window.setTimeout(() => f(performance.now()), 50));
     const caf$ = window.cancelAnimationFrame ?? window.clearTimeout;
+
+    const stopCamera = () => {
+      caf$(raf);
+      stopStream(stream);
+      stream = null;
+      if (video.current) video.current.srcObject = null;
+    };
+    const unavailable = (message = 'Hand tracking isn’t available on this device. Tap the answers instead.') => {
+      if (!alive) return;
+      stopCamera();
+      cb.current.onPending(null);
+      setStatus({ kind: 'error', message });
+    };
 
     const tick = () => {
       const v = video.current;
       if (alive && tracker && v && v.videoWidth > 0 && v.readyState >= 2) {
         const now = performance.now();
-        const hand = tracker.detectForVideo(v, now).landmarks[0];
+        let hand;
+        try {
+          hand = tracker.detectForVideo(v, now).landmarks[0];
+        } catch {
+          // e.g. the GPU context was lost: stop cleanly instead of freezing
+          unavailable('Hand tracking stopped working on this device. Tap the answers instead.');
+          return;
+        }
         const fingers = hand ? countFingers(hand) : null;
+        if (hand && now - lastActivity > 1000) {
+          lastActivity = now;
+          window.dispatchEvent(new Event(PLAYER_ACTIVITY)); // a hand in view counts as play for the kiosk idle timer
+        }
         const state = hold.update(fingers, now);
-        const pending: GesturePending = state.candidate ? { key: state.candidate, progress: state.progress } : null;
-        const sig = pending ? `${pending.key}${pending.progress.toFixed(2)}` : '';
+        // tenths are plenty for the progress bar and spare the quiz a re-render every frame
+        const pending: GesturePending = state.candidate ? { key: state.candidate, progress: Math.floor(state.progress * 10) / 10 } : null;
+        const sig = pending ? `${pending.key}${pending.progress}` : '';
         if (sig !== lastPending) {
           lastPending = sig;
           cb.current.onPending(pending);
@@ -62,8 +89,7 @@ export default function GestureControl({ onPick, onPending, onClose }: Props) {
       if (alive) raf = raf$(tick);
     };
 
-    const fail = (e: unknown) =>
-      alive && setStatus({ kind: 'error', message: e instanceof CameraError ? e.message : 'Hand tracking isn’t available on this device. Tap the answers instead.' });
+    const fail = (e: unknown) => (e instanceof CameraError ? unavailable(e.message) : unavailable());
 
     openCamera()
       .then(async (s) => {
@@ -83,9 +109,8 @@ export default function GestureControl({ onPick, onPending, onClose }: Props) {
       .catch(fail);
 
     return () => {
+      stopCamera();
       alive = false;
-      caf$(raf);
-      stopStream(stream);
       cb.current.onPending(null);
     };
   }, []);

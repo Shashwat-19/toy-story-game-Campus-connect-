@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { KIOSK_IDLE_MS } from '../config/timing';
 
-const ACTIVITY = ['pointerdown', 'keydown', 'input', 'wheel'] as const;
+/** Fired on window by play that involves no taps (hand-gesture answers), so the kiosk doesn't reset mid-game. */
+export const PLAYER_ACTIVITY = 'toy:activity';
+
+const ACTIVITY = ['pointerdown', 'keydown', 'input', 'wheel', PLAYER_ACTIVITY] as const;
 
 /**
  * Calls onReset after KIOSK_IDLE_MS without user activity.

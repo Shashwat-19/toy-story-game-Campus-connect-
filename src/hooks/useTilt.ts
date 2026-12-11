@@ -19,16 +19,20 @@ export interface TiltBinding {
   rotateY: MotionValue<number>;
   glareX: MotionValue<number>;
   glareY: MotionValue<number>;
+  /** The tilt the springs are heading to (for tests and debugging). */
+  target: () => Tilt;
   handlers: {
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => void;
     onPointerLeave: () => void;
-    onPointerDown: () => void;
+    onPointerCancel: () => void;
+    onClick: () => void;
   };
 }
 
 /**
  * Pointer and motion-sensor tilt for a 3D card. Android sends orientation without asking; iOS needs
- * permission, which may only be requested from a tap, so we ask on the first tap on the card.
+ * permission, which may only be requested from a real tap (click, not pointerdown), so we ask on the
+ * first tap on the card. While a finger or mouse is on the card it wins over the sensor.
  * Under prefers-reduced-motion everything stays flat and no sensor is used.
  */
 export function useTilt(max = 12): TiltBinding {
@@ -41,11 +45,14 @@ export function useTilt(max = 12): TiltBinding {
   const rotateY = useSpring(ry, SPRING);
   const glareX = useSpring(gx, SPRING);
   const glareY = useSpring(gy, SPRING);
-  const asked = useRef(false);
+  const asked = useRef<'no' | 'asking' | 'answered'>('no');
+  const pointerActive = useRef(false);
+  const current = useRef<Tilt>({ ...FLAT });
   const listening = useRef<((e: DeviceOrientationEvent) => void) | null>(null);
 
   const apply = useCallback(
     (t: Tilt) => {
+      current.current = t;
       rx.set(t.rx);
       ry.set(t.ry);
       gx.set(t.gx);
@@ -58,6 +65,7 @@ export function useTilt(max = 12): TiltBinding {
     if (listening.current) return;
     const on = (e: DeviceOrientationEvent) => {
       if (e.beta == null || e.gamma == null) return; // desktops send empty readings
+      if (pointerActive.current) return; // the finger on the card wins
       apply(tiltFromOrientation(e.beta, e.gamma, max));
     };
     listening.current = on;
@@ -74,25 +82,42 @@ export function useTilt(max = 12): TiltBinding {
     };
   }, [reduce, listen]);
 
-  const onPointerDown = useCallback(() => {
-    if (reduce || asked.current) return;
+  const onClick = useCallback(() => {
+    if (reduce || asked.current !== 'no') return;
     const api = orientationApi();
     if (!api || typeof api.requestPermission !== 'function') return;
-    asked.current = true;
+    asked.current = 'asking';
     api.requestPermission().then(
-      (answer) => answer === 'granted' && listen(),
-      () => undefined,
+      (answer) => {
+        asked.current = 'answered'; // iOS remembers a refusal; don't nag
+        if (answer === 'granted') listen();
+      },
+      () => {
+        asked.current = 'no'; // the request itself failed (e.g. not counted as a tap): try on the next tap
+      },
     );
   }, [reduce, listen]);
 
   const onPointerMove = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
       if (reduce) return;
+      pointerActive.current = true;
       apply(tiltFromPointer(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect(), max));
     },
     [reduce, apply, max],
   );
-  const onPointerLeave = useCallback(() => apply(FLAT), [apply]);
+  const onPointerLeave = useCallback(() => {
+    pointerActive.current = false;
+    apply(FLAT);
+  }, [apply]);
 
-  return { enabled: !reduce, rotateX, rotateY, glareX, glareY, handlers: { onPointerMove, onPointerLeave, onPointerDown } };
+  return {
+    enabled: !reduce,
+    rotateX,
+    rotateY,
+    glareX,
+    glareY,
+    target: () => current.current,
+    handlers: { onPointerMove, onPointerLeave, onPointerCancel: onPointerLeave, onClick },
+  };
 }

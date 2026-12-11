@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const VERSION = (JSON.parse(readFileSync('node_modules/@mediapipe/tasks-vision/package.json', 'utf8')) as { version: string }).version;
 
 const forVisionTasks = vi.fn(() => Promise.resolve({ fileset: true }));
 const faceCreate = vi.fn();
@@ -23,7 +26,8 @@ describe('vision loaders', () => {
     await expect(loadFaceLandmarker()).resolves.toBe('face');
     await loadFaceLandmarker();
     expect(faceCreate).toHaveBeenCalledTimes(1);
-    expect(forVisionTasks).toHaveBeenCalledWith('/mediapipe/wasm');
+    // versioned folder: a library upgrade can't pair new code with a week-old cached engine
+    expect(forVisionTasks).toHaveBeenCalledWith(`/mediapipe/wasm-${VERSION}`);
     const opts = faceCreate.mock.calls[0]![1];
     expect(opts.baseOptions).toMatchObject({ modelAssetPath: '/mediapipe/face_landmarker.task', delegate: 'GPU' });
     expect(opts).toMatchObject({ runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true });

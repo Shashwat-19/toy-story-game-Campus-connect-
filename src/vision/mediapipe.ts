@@ -1,6 +1,7 @@
 /**
  * Lazy, cached loaders for MediaPipe's on-device face and hand trackers. Everything is served from
- * this site (/mediapipe): the engine is emitted by the Vite plugin in vite.config.ts and the models
+ * this site (/mediapipe): the engine is emitted by the Vite plugin in vite.config.ts (in a folder
+ * named after the library version, __MEDIAPIPE_WASM_DIR__) and the models
  * live in public/mediapipe. This module is only reached through dynamic import(), so none of it
  * is in the participant bundle (scripts/check-bundle.mjs enforces that).
  */
@@ -37,7 +38,7 @@ export function loadFaceLandmarker(): Promise<FaceLandmarker> {
     (p) => (face = p),
     async () => {
       const mp = await import('@mediapipe/tasks-vision');
-      const files = await mp.FilesetResolver.forVisionTasks(`${BASE}/wasm`);
+      const files = await mp.FilesetResolver.forVisionTasks(__MEDIAPIPE_WASM_DIR__);
       return withFallback((delegate) =>
         mp.FaceLandmarker.createFromOptions(files, {
           baseOptions: { modelAssetPath: `${BASE}/face_landmarker.task`, delegate },
@@ -56,7 +57,7 @@ export function loadHandLandmarker(): Promise<HandLandmarker> {
     (p) => (hand = p),
     async () => {
       const mp = await import('@mediapipe/tasks-vision');
-      const files = await mp.FilesetResolver.forVisionTasks(`${BASE}/wasm`);
+      const files = await mp.FilesetResolver.forVisionTasks(__MEDIAPIPE_WASM_DIR__);
       return withFallback((delegate) =>
         mp.HandLandmarker.createFromOptions(files, {
           baseOptions: { modelAssetPath: `${BASE}/hand_landmarker.task`, delegate },
