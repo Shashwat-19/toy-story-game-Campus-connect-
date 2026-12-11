@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { CharacterCard, type CharacterCardHandle } from '../components/CharacterCard';
 import { QRDisplay } from '../components/QRDisplay';
 import { SaveStatus } from '../components/SaveStatus';
+import { SelfieLauncher } from '../components/SelfieLauncher';
 import { TiltCard } from '../components/TiltCard';
 import { getCharacter } from '../data/characters';
 import { useCardData } from '../hooks/useCardData';
@@ -78,12 +79,13 @@ export function CardScreen({ onNextPlayer }: { onNextPlayer: () => void }) {
           ) : (
             <SaveStatus state={state} onRetry={retry} />
           )}
-          {kiosk && confirmed && url && <QRDisplay url={url} size={300} caption="Scan to take your card home" />}
+          {kiosk && confirmed && url && <QRDisplay url={url} size={300} caption="Scan to take your card home and snap a toy selfie" />}
           {!kiosk && (
             <div className="grid w-full grid-cols-1 gap-3">
               <button type="button" className="btn-toy w-full" onClick={download}>
                 Download PNG
               </button>
+              <SelfieLauncher data={data} shareUrl={confirmed ? url : null} />
               <div className="grid grid-cols-2 gap-3">
                 <button type="button" className="btn-soft" onClick={share} disabled={!confirmed || !url}>
                   Share

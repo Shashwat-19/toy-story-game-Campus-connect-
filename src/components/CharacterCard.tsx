@@ -11,11 +11,13 @@ interface Props {
   debounceMs?: number;
   className?: string;
   onRendered?: () => void;
+  /** Toy selfie to put in the art window (never uploaded). */
+  photo?: CanvasImageSource;
 }
 
 /** Live canvas render of a collectible card, scaled to its container. */
 export const CharacterCard = forwardRef<CharacterCardHandle, Props>(function CharacterCard(
-  { data, debounceMs = 0, className = '', onRendered },
+  { data, debounceMs = 0, className = '', onRendered, photo },
   ref,
 ) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -28,7 +30,7 @@ export const CharacterCard = forwardRef<CharacterCardHandle, Props>(function Cha
     const t = window.setTimeout(() => {
       const el = canvas.current;
       if (!el) return;
-      renderCardToCanvas(el, JSON.parse(key) as CardData)
+      renderCardToCanvas(el, JSON.parse(key) as CardData, photo)
         .then(() => {
           if (!cancelled) {
             setError(null);
@@ -41,7 +43,7 @@ export const CharacterCard = forwardRef<CharacterCardHandle, Props>(function Cha
       cancelled = true;
       window.clearTimeout(t);
     };
-  }, [key, debounceMs, onRendered]);
+  }, [key, debounceMs, onRendered, photo]);
 
   return (
     <div className={`relative ${className}`}>

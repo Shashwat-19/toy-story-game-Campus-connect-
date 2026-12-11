@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { CharacterCard, type CharacterCardHandle } from '../components/CharacterCard';
 import { Navbar } from '../components/Navbar';
 import { QRDisplay } from '../components/QRDisplay';
+import { SelfieLauncher } from '../components/SelfieLauncher';
 import { TiltCard } from '../components/TiltCard';
 import { getCharacter } from '../data/characters';
 import { getCard, type CardDoc } from '../services/cardRepository';
@@ -75,6 +76,7 @@ export default function CardPage() {
               }}>
                 Download PNG
               </button>
+              <SelfieLauncher data={load.card} shareUrl={url} />
               {url && (
                 <div className="grid grid-cols-2 gap-3">
                   <button type="button" className="btn-soft" onClick={async () => {

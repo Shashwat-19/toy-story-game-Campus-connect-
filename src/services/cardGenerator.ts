@@ -169,6 +169,8 @@ export function computeLayout(data: CardData, theme: Theme, measure: Measure): L
 
 export interface CardAssets {
   toy: CanvasImageSource;
+  /** Toy selfie (4:5). When present it fills the art window and the toy becomes a corner badge. */
+  photo?: CanvasImageSource;
 }
 
 function mulberry32(seed: number) {
@@ -272,6 +274,26 @@ function drawText(ctx: CanvasRenderingContext2D, b: TextBox | PillBox | BadgeBox
   ctx.fillText(b.text, x, b.y + b.h / 2 + b.size * 0.04);
 }
 
+/** Selfie in a rounded, ink-framed window, with the toy peeking in from the corner. */
+function drawPhoto(ctx: CanvasRenderingContext2D, b: Box, photo: CanvasImageSource, toy: CanvasImageSource): void {
+  ctx.save();
+  roundRect(ctx, b, 44);
+  ctx.clip();
+  ctx.drawImage(photo, b.x, b.y, b.w, b.h);
+  ctx.restore();
+  roundRect(ctx, b, 44);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  const tw = 200;
+  const th = 250;
+  ctx.save();
+  ctx.translate(b.x + b.w - tw * 0.62, b.y + b.h - th * 0.92);
+  ctx.rotate(0.12);
+  ctx.drawImage(toy, 0, 0, tw, th);
+  ctx.restore();
+}
+
 export function drawCard(ctx: CanvasRenderingContext2D, layout: Layout, assets: CardAssets): void {
   const { theme } = layout;
   ctx.clearRect(0, 0, layout.width, layout.height);
@@ -299,7 +321,8 @@ export function drawCard(ctx: CanvasRenderingContext2D, layout: Layout, assets: 
       glow.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(b.x - 120, b.y - 40, b.w + 240, b.h + 40);
-      ctx.drawImage(assets.toy, b.x, b.y, b.w, b.h);
+      if (assets.photo) drawPhoto(ctx, b, assets.photo, assets.toy);
+      else ctx.drawImage(assets.toy, b.x, b.y, b.w, b.h);
     }
   }
 
@@ -378,8 +401,8 @@ export function canvasMeasure(ctx: CanvasRenderingContext2D): Measure {
 }
 
 /** Lays out and draws a card onto the given canvas at full 1080×1350 resolution. */
-export async function renderCardToCanvas(canvas: HTMLCanvasElement, data: CardData): Promise<void> {
-  const assets = await loadCardAssets(data);
+export async function renderCardToCanvas(canvas: HTMLCanvasElement, data: CardData, photo?: CanvasImageSource): Promise<void> {
+  const assets = { ...(await loadCardAssets(data)), photo };
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');

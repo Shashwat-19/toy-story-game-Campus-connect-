@@ -38,11 +38,11 @@ describe('cameraErrorKind', () => {
 describe('openCamera', () => {
   it('asks for the front camera without audio', async () => {
     const stream = { getTracks: () => [] } as unknown as MediaStream;
-    const gum = vi.fn(() => Promise.resolve(stream));
+    const gum = vi.fn((_c: MediaStreamConstraints) => Promise.resolve(stream));
     setSecure(true);
     setMedia(gum);
     await expect(openCamera()).resolves.toBe(stream);
-    const c = gum.mock.calls[0]![0];
+    const c = gum.mock.calls[0]![0]!;
     expect(c.audio).toBe(false);
     expect((c.video as MediaTrackConstraints).facingMode).toBe('user');
   });
