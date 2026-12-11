@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import type { GesturePending } from '../components/GestureControl';
 import { ProgressIndicator } from '../components/ProgressIndicator';
 import { QuizQuestion } from '../components/QuizQuestion';
 import { ANSWER_ADVANCE_MS, SCREEN_TRANSITION_MS } from '../config/timing';
@@ -7,6 +8,10 @@ import { CHARACTER_IDS } from '../data/characters';
 import { QUESTIONS, type AnswerKey } from '../data/questions';
 import { preloadCardAssets } from '../services/cardGenerator';
 import { useSession } from '../hooks/useSession';
+import { cameraSupported } from '../vision/camera';
+
+// Hand tracking (and MediaPipe) loads only when a player switches it on.
+const GestureControl = lazy(() => import('../components/GestureControl'));
 
 export function Quiz() {
   const s = useSession();
@@ -26,14 +31,25 @@ export function Quiz() {
     };
   }, []);
 
-  const select = (key: AnswerKey) => {
-    if (timer.current !== null) return; // already advancing
-    s.answer(key);
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      s.advance();
-    }, ANSWER_ADVANCE_MS);
-  };
+  const { answer, advance } = s;
+  const select = useCallback(
+    (key: AnswerKey) => {
+      if (timer.current !== null) return; // already advancing
+      answer(key);
+      timer.current = window.setTimeout(() => {
+        timer.current = null;
+        advance();
+      }, ANSWER_ADVANCE_MS);
+    },
+    [answer, advance],
+  );
+  const [hands, setHands] = useState(false);
+  const [pending, setPending] = useState<GesturePending>(null);
+  const stopHands = useCallback(() => {
+    setHands(false);
+    setPending(null);
+  }, []);
+  const canUseHands = cameraSupported();
 
   const back = () => {
     if (timer.current !== null) {
@@ -50,8 +66,22 @@ export function Quiz() {
           ← Back
         </button>
         <ProgressIndicator current={s.qIndex} total={QUESTIONS.length} />
-        <span className="w-[76px]" aria-hidden />
+        {canUseHands ? (
+          <button
+            type="button"
+            aria-pressed={hands}
+            aria-label="Answer with your hand"
+            title="Answer with your hand"
+            onClick={() => (hands ? stopHands() : setHands(true))}
+            className={`btn-soft min-h-11 w-[76px] px-2 text-2xl ${hands ? 'bg-sun' : ''}`}
+          >
+            ✋
+          </button>
+        ) : (
+          <span className="w-[76px]" aria-hidden />
+        )}
       </div>
+      {hands && <p className="-mt-3 mb-3 text-center text-sm font-semibold text-ink/80">Hold up 1–4 fingers to pick an answer. Tapping still works.</p>}
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.div
           key={question.id}
@@ -60,9 +90,14 @@ export function Quiz() {
           exit={{ opacity: 0, x: -40 }}
           transition={{ duration: SCREEN_TRANSITION_MS / 1000 }}
         >
-          <QuizQuestion question={question} selected={s.answers[s.qIndex] ?? null} onSelect={select} />
+          <QuizQuestion question={question} selected={s.answers[s.qIndex] ?? null} onSelect={select} hands={hands} pending={pending} />
         </motion.div>
       </AnimatePresence>
+      {hands && (
+        <Suspense fallback={null}>
+          <GestureControl onPick={select} onPending={setPending} onClose={stopHands} />
+        </Suspense>
+      )}
     </div>
   );
 }

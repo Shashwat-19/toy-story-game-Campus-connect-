@@ -8,9 +8,15 @@ interface Props {
   question: Question;
   selected: AnswerKey | null;
   onSelect: (key: AnswerKey) => void;
+  /** Hand answers on: show how many fingers pick each option. */
+  hands?: boolean;
+  /** The option a held hand gesture is about to pick, and how far along the hold is. */
+  pending?: { key: AnswerKey; progress: number } | null;
 }
 
-export function QuizQuestion({ question, selected, onSelect }: Props) {
+const FINGER_HINT = ['☝️ 1', '✌️ 2', '3', '4'];
+
+export function QuizQuestion({ question, selected, onSelect, hands = false, pending = null }: Props) {
   return (
     <div className="flex flex-col gap-5">
       <h2 className="text-center font-display text-[1.65rem] leading-tight font-semibold text-ink">{question.text}</h2>
@@ -32,6 +38,19 @@ export function QuizQuestion({ question, selected, onSelect }: Props) {
               }`}
               style={{ backgroundColor: isSel ? '#fffdf6' : TINTS[i] }}
             >
+              {hands && (
+                <span className="absolute top-1.5 left-2 rounded-full border-2 border-ink bg-white/90 px-2 text-xs font-bold" aria-hidden>
+                  {FINGER_HINT[i]}
+                </span>
+              )}
+              {pending?.key === o.key && !isSel && (
+                <span data-testid="gesture-ring" aria-hidden className="pointer-events-none absolute inset-0 rounded-3xl">
+                  <span
+                    className="absolute inset-x-3 bottom-2 h-2 origin-left rounded-full bg-toyred"
+                    style={{ transform: `scaleX(${pending.progress})` }}
+                  />
+                </span>
+              )}
               <QuizIcon name={o.icon} className="h-11 w-11" />
               <span>{o.label}</span>
               {isSel && (
