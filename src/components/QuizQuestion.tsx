@@ -14,7 +14,7 @@ export function QuizQuestion({ question, selected, onSelect }: Props) {
   return (
     <div className="flex flex-col gap-5">
       <h2 className="text-center font-display text-[1.65rem] leading-tight font-semibold text-ink">{question.text}</h2>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3" style={{ perspective: 700 }}>
         {question.options.map((o, i) => {
           const isSel = selected === o.key;
           return (
@@ -23,7 +23,8 @@ export function QuizQuestion({ question, selected, onSelect }: Props) {
               type="button"
               aria-pressed={isSel}
               onClick={() => onSelect(o.key)}
-              whileTap={{ scale: 0.95 }}
+              whileHover={{ rotateX: 8, y: -2 }}
+              whileTap={{ scale: 0.95, rotateX: 14 }}
               animate={isSel ? { scale: [1, 1.06, 1], y: -4 } : { scale: 1, y: 0 }}
               transition={{ duration: 0.3 }}
               className={`relative flex min-h-32 flex-col items-center justify-center gap-2 rounded-3xl border-[3px] p-3 text-center font-display text-[1.05rem] leading-snug font-medium text-ink transition-colors ${

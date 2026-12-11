@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { CharacterCard, type CharacterCardHandle } from '../components/CharacterCard';
 import { QRDisplay } from '../components/QRDisplay';
 import { SaveStatus } from '../components/SaveStatus';
+import { TiltCard } from '../components/TiltCard';
 import { getCharacter } from '../data/characters';
 import { useCardData } from '../hooks/useCardData';
 import { useCardSave } from '../hooks/useCardSave';
@@ -68,7 +69,9 @@ export function CardScreen({ onNextPlayer }: { onNextPlayer: () => void }) {
     <div className={`mx-auto flex min-h-dvh w-full flex-col items-center gap-4 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-8 ${kiosk ? 'max-w-5xl justify-center' : 'max-w-md'}`}>
       <h2 className="title-3d text-center text-4xl">Your card is ready!</h2>
       <div className={`grid w-full items-center gap-6 ${kiosk ? 'md:grid-cols-2' : ''}`}>
-        <CharacterCard ref={card} data={data} className={`mx-auto w-full ${kiosk ? 'max-w-[min(100%,62dvh)]' : 'max-w-[min(100%,52dvh)]'}`} />
+        <TiltCard entrance="flip" className={`mx-auto w-full ${kiosk ? 'max-w-[min(100%,62dvh)]' : 'max-w-[min(100%,52dvh)]'}`}>
+          <CharacterCard ref={card} data={data} />
+        </TiltCard>
         <div className="flex flex-col items-center gap-4">
           {problem ? (
             <p className="max-w-sm text-center font-semibold text-toyred" role="alert">{problem}</p>

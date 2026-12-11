@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { CharacterCard, type CharacterCardHandle } from '../components/CharacterCard';
 import { Navbar } from '../components/Navbar';
 import { QRDisplay } from '../components/QRDisplay';
+import { TiltCard } from '../components/TiltCard';
 import { getCharacter } from '../data/characters';
 import { getCard, type CardDoc } from '../services/cardRepository';
 import { canvasToPngBlob, downloadPng } from '../services/cardGenerator';
@@ -63,7 +64,9 @@ export default function CardPage() {
         )}
         {load.status === 'ready' && (
           <>
-            <CharacterCard ref={card} data={load.card} className="w-full max-w-[min(100%,56dvh)]" />
+            <TiltCard entrance="flip" className="w-full max-w-[min(100%,56dvh)]">
+              <CharacterCard ref={card} data={load.card} />
+            </TiltCard>
             <CardIdentity card={load.card} />
             <div className="grid w-full gap-3">
               <button type="button" className="btn-toy w-full" onClick={() => {

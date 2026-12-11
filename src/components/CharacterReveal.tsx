@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { REVEAL_MS } from '../config/timing';
 import type { Character } from '../data/characters';
 import { useReducedMotionPref } from '../hooks/useReducedMotionPref';
+import { useTilt } from '../hooks/useTilt';
 import { Confetti } from './Confetti';
 import { Toy } from './Toys/Toy';
 
@@ -12,6 +13,7 @@ const BEATS = { name: 0.8, title: 1.15, desc: 1.45, traits: 1.75 };
 export function CharacterReveal({ character, onContinue }: { character: Character; onContinue: () => void }) {
   const reduce = useReducedMotionPref();
   const [done, setDone] = useState(false);
+  const tilt = useTilt(22);
 
   useEffect(() => {
     if (done) return;
@@ -32,7 +34,7 @@ export function CharacterReveal({ character, onContinue }: { character: Characte
       className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-3 px-6 py-8 text-center"
     >
       {!reduce && !done && <Confetti />}
-      <div className="relative grid place-items-center">
+      <div className="relative grid place-items-center" style={{ perspective: 900 }} {...(tilt.enabled ? tilt.handlers : {})}>
         <motion.div
           aria-hidden
           className="absolute h-72 w-72 rounded-full"
@@ -41,12 +43,15 @@ export function CharacterReveal({ character, onContinue }: { character: Characte
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.7 }}
         />
-        <motion.div
-          initial={done || reduce ? false : { scale: 0.3, rotate: -20, y: 60, opacity: 0 }}
-          animate={{ scale: 1, rotate: 0, y: 0, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 160, damping: 12, mass: 0.9 }}
-        >
-          <Toy id={character.id} size={200} float={done} />
+        {/* coin-spin entrance in 3D, then the toy turns to follow the finger */}
+        <motion.div style={tilt.enabled ? { rotateX: tilt.rotateX, rotateY: tilt.rotateY } : undefined}>
+          <motion.div
+            initial={done || reduce ? false : { scale: 0.3, rotateY: -540, y: 60, opacity: 0 }}
+            animate={{ scale: 1, rotateY: 0, y: 0, opacity: 1 }}
+            transition={{ type: 'spring', bounce: 0.35, duration: 1.1 }}
+          >
+            <Toy id={character.id} size={200} float={done} />
+          </motion.div>
         </motion.div>
       </div>
       <motion.p {...beat(BEATS.name - 0.15)} className="font-display text-lg font-medium text-ink/70">
