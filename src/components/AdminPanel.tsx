@@ -15,7 +15,8 @@ import type { CardDoc } from '../services/cardRepository';
 import { getFirebase } from '../services/firebase';
 
 const AdminChart = lazy(() => import('./AdminChart'));
-const STATS_REFRESH_MS = 60_000;
+// 11 count queries (= 11 reads) per refresh; "Refresh stats" is there for anything sooner.
+const STATS_REFRESH_MS = 5 * 60_000;
 
 function Tile({ label, value }: { label: string; value: string }) {
   return (

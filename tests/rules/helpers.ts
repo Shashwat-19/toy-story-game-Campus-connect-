@@ -53,6 +53,8 @@ export function validCard(cardId: string, over: Record<string, unknown> = {}, ch
 export function createCard(db: Firestore, uid: string, card: Record<string, unknown>, withUser = true) {
   const batch = writeBatch(db);
   batch.set(doc(db, 'cards', card.cardId as string), card);
-  if (withUser) batch.set(doc(db, 'users', uid), { lastCardAt: serverTimestamp(), cardCount: increment(1) }, { merge: true });
+  if (withUser) {
+    batch.set(doc(db, 'users', uid), { lastCardAt: serverTimestamp(), cardCount: increment(1), lastCardId: card.cardId }, { merge: true });
+  }
   return batch.commit();
 }

@@ -6,7 +6,13 @@ import type { GalleryView } from '../../src/hooks/useGallery';
 import type { CardDoc } from '../../src/services/cardRepository';
 
 const view: { current: GalleryView } = { current: { status: 'loading', cards: [], featured: [], counts: null } };
-vi.mock('../../src/hooks/useGallery', () => ({ useGallery: () => view.current }));
+const hookArgs: unknown[][] = [];
+vi.mock('../../src/hooks/useGallery', () => ({
+  useGallery: (...args: unknown[]) => {
+    hookArgs.push(args);
+    return view.current;
+  },
+}));
 const { default: Gallery, SPOTLIGHT_MS } = await import('../../src/pages/Gallery');
 
 const card = (n: number, displayName: string, characterId: CardDoc['characterId'], featured = false): CardDoc => ({
@@ -88,6 +94,17 @@ describe('Gallery page', () => {
     expect(spot()).toBe('Meera');
     await act(() => vi.advanceTimersByTimeAsync(SPOTLIGHT_MS));
     expect(spot()).toBe('Ashwin');
+  });
+
+  // Review finding: every phone ran 9 count queries a minute against the Spark read quota.
+  it('refreshes counts every 5 minutes on phones and every minute on the big screen', () => {
+    view.current = live();
+    hookArgs.length = 0;
+    renderAt('/gallery');
+    expect(hookArgs.at(-1)?.[1]).toBe(5 * 60_000);
+    hookArgs.length = 0;
+    renderAt('/gallery?display=1');
+    expect(hookArgs.at(-1)?.[1]).toBe(60_000);
   });
 
   it('big-screen mode falls back to the latest cards when nothing is featured', () => {

@@ -71,12 +71,14 @@ service cloud.firestore {
     }
 
     // The same batch must bump users/{uid}: lastCardAt = now, cardCount + 1 (max 5),
-    // and the previous card must be at least 10 s old.
-    function rateLimitOk() {
+    // lastCardId = this card, and the previous card must be at least 10 s old.
+    // lastCardId ties one bump to one card: a batch of N cards can name only one of them.
+    function rateLimitOk(cardId) {
       let existed = exists(userPath());
       let before = existed ? get(userPath()).data : {'cardCount': 0};
       let after = getAfter(userPath()).data;
-      return after.lastCardAt == request.time
+      return after.lastCardId == cardId
+        && after.lastCardAt == request.time
         && after.cardCount == before.cardCount + 1
         && after.cardCount <= 5
         && (!existed || request.time >= before.lastCardAt + duration.value(10, 's'));
@@ -100,7 +102,7 @@ service cloud.firestore {
         && d.galleryOptIn is bool
         && d.galleryStatus == (d.galleryOptIn ? 'approved' : 'private')
         && d.featured == false
-        && rateLimitOk();
+        && rateLimitOk(cardId);
     }
 
     match /cards/{cardId} {
@@ -119,19 +121,29 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // A counter bump must name a card created in the same write (see rateLimitOk).
+    function bumpNamesNewCard() {
+      let id = request.resource.data.lastCardId;
+      return id is string && id.matches('^[A-Za-z0-9_-]{10}$')
+        && !exists(/databases/$(database)/documents/cards/$(id))
+        && existsAfter(/databases/$(database)/documents/cards/$(id));
+    }
+
     match /users/{uid} {
       allow get: if (signedIn() && request.auth.uid == uid) || isAdmin();
       allow list: if isAdmin();
       allow create: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['lastCardAt', 'cardCount'])
-        && request.resource.data.keys().hasAll(['lastCardAt', 'cardCount'])
+        && request.resource.data.keys().hasOnly(['lastCardAt', 'cardCount', 'lastCardId'])
+        && request.resource.data.keys().hasAll(['lastCardAt', 'cardCount', 'lastCardId'])
         && request.resource.data.lastCardAt == request.time
-        && request.resource.data.cardCount == 1;
+        && request.resource.data.cardCount == 1
+        && bumpNamesNewCard();
       allow update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['lastCardAt', 'cardCount'])
+        && request.resource.data.keys().hasOnly(['lastCardAt', 'cardCount', 'lastCardId'])
         && request.resource.data.lastCardAt == request.time
         && request.resource.data.cardCount == resource.data.cardCount + 1
-        && request.resource.data.cardCount <= 5;
+        && request.resource.data.cardCount <= 5
+        && bumpNamesNewCard();
       allow delete: if false;
     }
 

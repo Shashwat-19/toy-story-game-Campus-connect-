@@ -9,4 +9,13 @@ describe('isProfane', () => {
   it.each(['Scunthorpe', 'Cassandra', 'Dickens', 'Kshitij', 'Ashish', 'Shitanshu', 'Assam', 'Hancock', 'Grape', 'Asha'])('allows %s', (s) => {
     expect(isProfane(s)).toBe(false);
   });
+
+  // Review finding: real names were refused ("Let's keep it friendly").
+  it.each(['Claude', 'Kutti', 'Ammu Kutti', 'Lavdeep', 'Fukuda', 'Raffu Khan', 'Shifu Kumar', 'Chu', 'Hoe', 'Lund'])('allows the real name %s', (s) => {
+    expect(isProfane(s)).toBe(false);
+  });
+
+  it.each(['fuk', 'Fuk U', 'lavde', 'laude', 'motherfucker', 'm a d a r c h o d', 'bhenchod'])('still catches %s', (s) => {
+    expect(isProfane(s)).toBe(true);
+  });
 });

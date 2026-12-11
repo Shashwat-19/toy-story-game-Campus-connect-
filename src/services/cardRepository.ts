@@ -104,7 +104,8 @@ export async function saveCardWith(db: Firestore, uid: string, input: SaveInput)
   if (!CARD_ID_RE.test(input.cardId)) throw new SaveError('unknown', 'Invalid card id.');
   const batch = writeBatch(db);
   batch.set(doc(db, 'cards', input.cardId), cardRecord(input));
-  batch.set(doc(db, 'users', uid), { lastCardAt: serverTimestamp(), cardCount: increment(1) }, { merge: true });
+  // lastCardId ties this counter bump to this card (firestore.rules: one bump, one card).
+  batch.set(doc(db, 'users', uid), { lastCardAt: serverTimestamp(), cardCount: increment(1), lastCardId: input.cardId }, { merge: true });
   try {
     await batch.commit();
     return 'confirmed';
@@ -167,9 +168,22 @@ export async function getCardWith(db: Firestore, cardId: string): Promise<CardDo
 
 /* App-level helpers using the shared client. */
 
+/**
+ * Only a network failure is "offline" (retried until it works). Anything else — e.g.
+ * Firebase's limit of 100 new accounts per hour per IP on shared venue Wi-Fi — is
+ * "unknown": a few retries, then "Try again", so a kiosk isn't stuck on "Saving…".
+ */
+function signInFailure(e: unknown): SaveError {
+  const code = (e as { code?: unknown } | null)?.code;
+  const offline = code === 'auth/network-request-failed' || (typeof navigator !== 'undefined' && navigator.onLine === false);
+  return offline
+    ? new SaveError('offline', 'You seem to be offline. We’ll keep trying.')
+    : new SaveError('unknown', 'We couldn’t sign you in to save the card. Please try again in a minute.');
+}
+
 export async function saveCard(input: SaveInput): Promise<'confirmed'> {
-  const uid = await ensureAnonUser().catch(() => {
-    throw new SaveError('offline', 'You seem to be offline. We’ll keep trying.');
+  const uid = await ensureAnonUser().catch((e: unknown) => {
+    throw signInFailure(e);
   });
   return saveCardWith(getFirebase().db, uid, input);
 }

@@ -143,6 +143,7 @@ If you change the domain later, update `VITE_PUBLIC_BASE_URL` and redeploy. QR c
 - [ ] `config/event` has the right name and year (`/admin` → Event settings).
 - [ ] The organisers' accounts have the admin claim and can sign in at `/admin`.
 - [ ] Decide whether the gallery starts on or off.
+- [ ] Expecting more than 100 players an hour on one Wi-Fi network? Firebase console → Authentication → Settings → **schedule a temporary increase** of the account-creation limit for the event day.
 
 **At the venue**
 
@@ -156,7 +157,19 @@ If you change the domain later, update `VITE_PUBLIC_BASE_URL` and redeploy. QR c
 
 - A save that can't reach Firestore keeps retrying. The QR appears only once the card is really saved.
 - Each anonymous player can make 5 cards. The kiosk starts a fresh anonymous player for each "Next player".
-- Spark plan: 50,000 reads and 20,000 writes a day, far above a college event. The open gallery and dashboard read on every new card.
+- **New sign-ins**: Firebase allows 100 new accounts per hour per IP address, and players on venue Wi-Fi usually share one IP. Every phone player and every kiosk player signs in anonymously. Firebase's limits page doesn't say whether anonymous sign-ins count, so plan as if they do. If the limit is hit, saving says "We couldn't sign you in" and offers **Try again**; on the kiosk, "Next player" stays available.
+- **Spark reads, 50,000 a day.** These are estimates; check them against **Usage** in the Firebase console during the event:
+
+  | What | Reads |
+  | --- | --- |
+  | Saving a card (rules checks included) | about 5 |
+  | Opening a card link | 1–2 |
+  | A phone opening `/gallery` | about 70, plus 1 per new card and 9 every 5 minutes while open |
+  | The projector on `/gallery?display=1` | about 550 an hour, plus 1 per new card |
+  | The admin dashboard left open | about 130 an hour, plus 1 per new card |
+
+  For 500 players, half of whom look at the gallery for a couple of minutes, plus a projector and one dashboard open for 10 hours, that comes to roughly 25–30k reads. A busier event can run out. When reads run out, card saves and card links stop working until the daily reset (midnight Pacific time), so if Usage climbs fast, switch the gallery off early (this stops the projector too).
+- **Spark writes, 20,000 a day**: each card is 2 writes.
 
 ## 8. Optional add-ons
 

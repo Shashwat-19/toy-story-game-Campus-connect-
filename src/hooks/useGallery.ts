@@ -3,7 +3,6 @@ import type { CardDoc } from '../services/cardRepository';
 import type { GalleryCounts } from '../services/galleryService';
 import { useEventConfig } from './useEventConfig';
 
-export const COUNTS_REFRESH_MS = 60_000;
 
 export interface GalleryView {
   status: 'loading' | 'live' | 'paused' | 'error';
@@ -14,8 +13,8 @@ export interface GalleryView {
 
 const EMPTY: GalleryView = { status: 'loading', cards: [], featured: [], counts: null };
 
-/** Live gallery: latest 60 approved cards, featured cards and approved counts (refreshed every minute). */
-export function useGallery(featuredMax: number): GalleryView {
+/** Live gallery: latest 60 approved cards, featured cards and approved counts (refreshed every countsRefreshMs). */
+export function useGallery(featuredMax: number, countsRefreshMs: number): GalleryView {
   const event = useEventConfig();
   const known = event.status === 'missing' || (event.status === 'ready' && event.source === 'firestore');
   const enabled = event.status === 'ready' && event.source === 'firestore' && event.config.galleryEnabled;
@@ -34,7 +33,7 @@ export function useGallery(featuredMax: number): GalleryView {
       stops.push(gs.watchFeatured(db, featuredMax, (featured) => !stopped && setView((v) => ({ ...v, featured })), fail));
       const refresh = () => gs.countGallery(db).then((counts) => !stopped && setView((v) => ({ ...v, counts })), () => undefined);
       void refresh();
-      const t = window.setInterval(refresh, COUNTS_REFRESH_MS);
+      const t = window.setInterval(refresh, countsRefreshMs);
       stops.push(() => window.clearInterval(t));
     }, fail);
     return () => {
@@ -42,7 +41,7 @@ export function useGallery(featuredMax: number): GalleryView {
       stops.forEach((s) => s());
       setView(EMPTY);
     };
-  }, [enabled, featuredMax]);
+  }, [enabled, featuredMax, countsRefreshMs]);
 
   if (!known) return EMPTY;
   if (!enabled) return { ...EMPTY, status: 'paused' };

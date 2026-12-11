@@ -7,6 +7,7 @@ import { Navbar } from '../components/Navbar';
 import { QRDisplay } from '../components/QRDisplay';
 import { Toy } from '../components/Toys/Toy';
 import { CHARACTERS, getCharacter, type CharacterId } from '../data/characters';
+import { COUNTS_REFRESH_DISPLAY_MS, COUNTS_REFRESH_PHONE_MS } from '../config/timing';
 import { useGallery } from '../hooks/useGallery';
 import type { CardDoc } from '../services/cardRepository';
 import type { GalleryCounts } from '../services/galleryService';
@@ -64,7 +65,7 @@ function Spotlight({ card, big }: { card: CardDoc; big: boolean }) {
 export default function Gallery() {
   const [params] = useSearchParams();
   const display = params.get('display') === '1';
-  const g = useGallery(display ? 10 : 1);
+  const g = useGallery(display ? 10 : 1, display ? COUNTS_REFRESH_DISPLAY_MS : COUNTS_REFRESH_PHONE_MS);
   const [character, setCharacter] = useState<CharacterId | null>(null);
   const [search, setSearch] = useState('');
   const [tick, setTick] = useState(0);

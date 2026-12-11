@@ -65,7 +65,7 @@ describe('card create', () => {
     const pathId = newId();
     const batch = writeBatch(db);
     batch.set(doc(db, 'cards', pathId), { ...validCard(pathId), cardId: newId() });
-    batch.set(doc(db, 'users', 'u4'), { lastCardAt: serverTimestamp(), cardCount: increment(1) }, { merge: true });
+    batch.set(doc(db, 'users', 'u4'), { lastCardAt: serverTimestamp(), cardCount: increment(1), lastCardId: pathId }, { merge: true });
     await assertFails(batch.commit());
   });
 
@@ -134,6 +134,36 @@ describe('rate limit', () => {
     await assertFails(createCard(db, 'rl', validCard(newId())));
     await backdateUser('rl', 11);
     await assertSucceeds(createCard(db, 'rl', validCard(newId())));
+  });
+
+  // Review finding: every create in one batch saw the same users/{uid} before/after,
+  // so one batch could write hundreds of cards with a single counter bump.
+  it('rejects two cards in one batch with a single counter bump', async () => {
+    const db = user('multi');
+    const batch = writeBatch(db);
+    const a = newId('m');
+    const b = newId('m');
+    batch.set(doc(db, 'cards', a), validCard(a));
+    batch.set(doc(db, 'cards', b), validCard(b));
+    batch.set(doc(db, 'users', 'multi'), { lastCardAt: serverTimestamp(), cardCount: increment(1) }, { merge: true });
+    await assertFails(batch.commit());
+  });
+
+  it('rejects two cards in one batch even when the users doc names one of them', async () => {
+    const db = user('multi2');
+    const batch = writeBatch(db);
+    const a = newId('m');
+    const b = newId('m');
+    batch.set(doc(db, 'cards', a), validCard(a));
+    batch.set(doc(db, 'cards', b), validCard(b));
+    batch.set(doc(db, 'users', 'multi2'), { lastCardAt: serverTimestamp(), cardCount: increment(1), lastCardId: a }, { merge: true });
+    await assertFails(batch.commit());
+  });
+
+  it('rejects a counter bump that names a card not created in the same write', async () => {
+    const old = await seedCard();
+    await backdateUser('stale', 60, 1);
+    await assertFails(setDoc(doc(user('stale'), 'users', 'stale'), { lastCardAt: serverTimestamp(), cardCount: increment(1), lastCardId: old }, { merge: true }));
   });
 
   it('rejects a sixth card', async () => {

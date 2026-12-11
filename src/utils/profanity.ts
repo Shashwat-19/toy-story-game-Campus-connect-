@@ -7,17 +7,19 @@
 /** Matched only as whole words (after leetspeak normalisation). */
 const WORDS = [
   'ass', 'asshole', 'bastard', 'bitch', 'bollocks', 'boob', 'boobs', 'cock', 'crap', 'cunt', 'dick', 'dildo',
-  'fag', 'faggot', 'hoe', 'nazi', 'penis', 'piss', 'porn', 'prick', 'pussy', 'rape', 'rapist', 'retard',
+  'fag', 'faggot', 'fuk', 'nazi', 'penis', 'piss', 'porn', 'prick', 'pussy', 'rape', 'rapist', 'retard',
   'sex', 'sexy', 'shit', 'slut', 'tits', 'twat', 'vagina', 'wank', 'whore',
   // Hindi / Hinglish
-  'bhenchod', 'bsdk', 'chod', 'chu', 'gaand', 'gand', 'gandu', 'harami', 'jhatu', 'kamina', 'kutta', 'kutti',
-  'lauda', 'lavda', 'lodu', 'lund', 'randi', 'saala', 'suar', 'tatte',
+  'bhenchod', 'bsdk', 'chod', 'gaand', 'gand', 'gandu', 'harami', 'jhatu', 'kamina', 'kutta',
+  'lauda', 'laude', 'lavda', 'lavde', 'lodu', 'randi', 'saala', 'suar', 'tatte',
+  // Not listed although rude in some contexts, because they are also real names or
+  // nicknames: chu, hoe, kutti, lund.
 ];
 
-/** Matched anywhere, including inside longer words and across separators. */
+/** Matched inside a single word, or across a name spelt out letter by letter ("f u c k"). */
 const ROOTS = [
-  'fuck', 'fuk', 'motherf', 'nigg', 'nigga', 'whore', 'chutiy', 'chotiy', 'chutya', 'madarchod', 'maderchod', 'behenchod',
-  'bhenchod', 'bhosd', 'bhosad', 'lavde', 'laude', 'randwa',
+  'fuck', 'motherf', 'nigg', 'nigga', 'whore', 'chutiy', 'chotiy', 'chutya', 'madarchod', 'maderchod', 'behenchod',
+  'bhenchod', 'bhosd', 'bhosad', 'randwa',
 ];
 
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', $: 's', '!': 'i' };
@@ -38,8 +40,13 @@ export function isProfane(input: string): boolean {
   const text = normalise(input);
   const tokens = text.split(/[^a-z]+/).filter(Boolean);
   if (tokens.some((t) => wordSet.has(t) || wordSet.has(collapse(t)))) return true;
-  const joined = tokens.join('');
-  if (wordSet.has(joined) || wordSet.has(collapse(joined))) return true;
-  const squashed = collapse(joined);
-  return roots.some((r) => squashed.includes(r));
+  const hasRoot = (t: string) => roots.some((r) => collapse(t).includes(r));
+  if (tokens.some(hasRoot)) return true;
+  // Spelt out letter by letter ("f u c k", "F.U.C.K"): judge the letters as one word.
+  // Never join real words, or "Raffu Khan" would read as "...fukhan".
+  if (tokens.length > 1 && tokens.every((t) => t.length === 1)) {
+    const joined = tokens.join('');
+    return wordSet.has(joined) || wordSet.has(collapse(joined)) || hasRoot(joined);
+  }
+  return false;
 }

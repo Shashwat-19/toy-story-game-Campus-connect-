@@ -18,3 +18,7 @@ export const TRANSITIONS_IN_FLOW = 6;
 export function totalNonInteractiveMs(): number {
   return TRANSITIONS_IN_FLOW * SCREEN_TRANSITION_MS + QUIZ_SCREENS * ANSWER_ADVANCE_MS + REVEAL_MS;
 }
+
+/** Gallery count queries cost one read each (9 per refresh), so phones refresh rarely. */
+export const COUNTS_REFRESH_PHONE_MS = 5 * 60_000;
+export const COUNTS_REFRESH_DISPLAY_MS = 60_000;
